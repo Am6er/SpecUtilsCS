@@ -1,0 +1,14 @@
+build/
+build-debug/
+build-release/
+.vs/
+out/
+*.user
+*.suo
+*.pdb
+*.obj
+*.ilk
+*.exe
+*.dll
+*.lib
+*.exp
