@@ -1,0 +1,56 @@
+name: Build And Publish Pre-Release
+
+on:
+  push:
+    branches:
+      - '**'
+
+permissions:
+  contents: write
+
+jobs:
+  prerelease:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configure CMake
+        run: cmake --preset x64-release
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Package artifacts
+        shell: pwsh
+        run: |
+          $dist = Join-Path $PWD "dist"
+          $packageDir = Join-Path $dist "SpecUtilsNet"
+          $archive = Join-Path $dist ("SpecUtilsNet-prerelease-{0}.zip" -f $env:GITHUB_RUN_NUMBER)
+
+          New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
+
+          Copy-Item "build/SpecUtilsNet.dll" $packageDir
+          Copy-Item "build/SpecUtilsNet.lib" $packageDir
+          Copy-Item "wrapper/SpecUtilsC.h" $packageDir
+          Copy-Item "example/SpecUtilsNative.cs" $packageDir
+          Copy-Item "README.md" $packageDir
+
+          if (Test-Path $archive) {
+            Remove-Item $archive -Force
+          }
+
+          Compress-Archive -Path (Join-Path $packageDir "*") -DestinationPath $archive
+
+      - name: Publish pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: prerelease-${{ github.run_id }}-${{ github.sha }}
+          name: Pre-release ${{ github.run_number }} (${{ github.ref_name }})
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          generate_release_notes: true
+          files: dist/SpecUtilsNet-prerelease-${{ github.run_number }}.zip
